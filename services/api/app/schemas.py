@@ -1,0 +1,50 @@
+from datetime import datetime
+from uuid import UUID
+
+from pydantic import BaseModel, Field
+
+from app.models import TokenStatus, VenueCategory
+
+
+class JoinQueueRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    phone: str = Field(min_length=10, max_length=32)
+
+
+class TokenPublicView(BaseModel):
+    id: UUID
+    display_code: str
+    status: TokenStatus
+    people_ahead: int
+    now_serving_code: str | None
+    estimated_wait_minutes: int
+    venue_name: str
+    venue_slug: str
+
+
+class TokenSummary(BaseModel):
+    id: UUID
+    display_code: str
+    status: TokenStatus
+    customer_name: str
+    token_number: int
+
+
+class QueueBoardState(BaseModel):
+    venue_slug: str
+    venue_name: str
+    counter_id: UUID
+    now_serving: TokenSummary | None
+    next_up: list[TokenSummary]
+    waiting: list[TokenSummary]
+    on_hold: list[TokenSummary]
+    current_serving_number: int
+    average_service_minutes: int
+
+
+class VenuePublicInfo(BaseModel):
+    slug: str
+    name: str
+    category: VenueCategory
+    is_open: bool
+    average_service_minutes: int

@@ -7,6 +7,8 @@
     "db:down": "docker compose -f infra/docker-compose.yml --env-file .env down",
     "db:logs": "docker compose -f infra/docker-compose.yml logs -f postgres",
     "dev:api": "cd services/api && .venv\\Scripts\\python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000",
-    "dev:web": "npm run dev --prefix apps/customer-web"
+    "dev:web": "npm run dev --prefix apps/customer-web",
+    "db:migrate": "cd services/api && .venv\\Scripts\\alembic upgrade head",
+    "db:seed": "cd services/api && .venv\\Scripts\\python -m app.seed"
   }
 }

@@ -1,6 +1,6 @@
 # QueueZero — local setup
 
-This document covers **tooling and scaffolding only**. Queue logic, schema, and realtime are **not** implemented yet.
+Local dev setup for the monorepo. Phase 1 backend (schema + API + SSE) lives on branch `feat/phase-1-step-1-backend`.
 
 ## Prerequisites
 
@@ -91,19 +91,22 @@ cd apps\receptionist
 flutter run
 ```
 
+## Database migrate + seed
+
+Postgres is published on **host port 15432** (avoids local Postgres on 5432/5433).
+
+```powershell
+npm run db:up
+npm run db:migrate
+npm run db:seed
+```
+
+Demo venue slug: `clinic-kukatpally-01`
+
+Try API: http://127.0.0.1:8000/docs — join via `POST /venues/clinic-kukatpally-01/join`
+
 ## What exists today
 
-- FastAPI app with `/health` and CORS for `localhost:3000`
-- Next.js app with home + `/q/[slug]` placeholder
-- Flutter app with setup placeholder screen; **flutter_riverpod** added for later
-- Postgres container ready; **no tables yet**
-
-## Next (implementation phase)
-
-Follow [QUEUEZERO_BLUEPRINT.md](./QUEUEZERO_BLUEPRINT.md) build order:
-
-1. Schema + realtime API  
-2. Customer join + live token (Next.js)  
-3. Flutter receptionist controller  
-
-Recommended stack decisions are documented in the blueprint and prior planning chat (FastAPI + Postgres + SSE/WS, SQL seed for demo venue).
+- FastAPI queue API + SSE streams (Step 1 backend)
+- Next.js placeholder UI (Step 2 not wired yet)
+- Flutter placeholder (Step 3 not wired yet)
