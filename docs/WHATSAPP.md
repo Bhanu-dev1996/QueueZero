@@ -11,6 +11,24 @@ QueueZero sends **join confirmation** and **2-spots-away** alerts via [Meta What
 3. Add **recipient test numbers** under API Setup until your business is verified (dev mode).
 4. For **production** outbound messages to customers who only joined via web, Meta usually requires an approved **utility template**. Create one in WhatsApp Manager and set template env vars below.
 
+### Suggested template (submit in Meta)
+
+**Name:** `queuezero_alert` · **Category:** Utility · **Language:** English
+
+**Body:**
+
+```text
+{{1}}
+```
+
+**Sample {{1}}:**
+
+```text
+Demo Clinic: T-14 — you're about 2 spots away. Please head over. https://your-domain.com/q/clinic-kukatpally-01?token=...
+```
+
+Use the same template for confirmation by passing the join message as `{{1}}`, or create a second template `queuezero_confirm` and extend the API later.
+
 ## 2. Environment variables
 
 Add to repo root `.env` (never commit real tokens):

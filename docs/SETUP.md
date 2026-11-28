@@ -1,6 +1,6 @@
 # QueueZero — local setup
 
-Local dev setup for the monorepo. Phase 1 backend (schema + API + SSE) lives on branch `feat/phase-1-step-1-backend`.
+Local dev setup for the monorepo. For go-live at one venue, use **[PILOT.md](./PILOT.md)**.
 
 ## Prerequisites
 
@@ -126,3 +126,4 @@ See **[WHATSAPP.md](./WHATSAPP.md)** for Meta Cloud API tokens, templates, and t
 - FastAPI queue API + SSE streams (Step 1 backend)
 - Next.js customer join + live token at `/q/[slug]` (Step 2)
 - Flutter receptionist board + controls (Step 3)
+- Phase 2 alerts, desk undo/auth, owner QR, WhatsApp Cloud API — see [README](../README.md)

@@ -1,26 +1,45 @@
 # QueueZero
 
-Digital queue for clinics, labs, and salons — QR join in the browser, live token view, Flutter receptionist controller.
+Digital queue for clinics, labs, and salons — **QR in the browser**, **live token**, **Flutter desk app**, **WhatsApp alerts**.
 
 | Doc | Purpose |
 |-----|---------|
-| [docs/QUEUEZERO_BLUEPRINT.md](docs/QUEUEZERO_BLUEPRINT.md) | Product scope, user stories, phases |
-| [docs/SETUP.md](docs/SETUP.md) | Local dev setup (monorepo) |
+| [docs/QUEUEZERO_BLUEPRINT.md](docs/QUEUEZERO_BLUEPRINT.md) | Product scope & phases |
+| [docs/SETUP.md](docs/SETUP.md) | Local dev (DB, API, web, Flutter) |
+| [docs/PILOT.md](docs/PILOT.md) | 7-day pilot checklist |
+| [docs/WHATSAPP.md](docs/WHATSAPP.md) | Meta Cloud API setup |
 
-## Monorepo (setup complete)
+## v0.1 pilot — what works
 
-| Path | Stack | Status |
-|------|--------|--------|
-| `apps/customer-web` | Next.js 15 + Tailwind | Scaffold + `/q/[slug]` placeholder |
-| `apps/receptionist` | Flutter + Riverpod | Scaffold placeholder screen |
-| `services/api` | FastAPI | `/health` only |
-| `infra/` | Docker Compose | PostgreSQL 16 (no schema yet) |
+| Surface | Features |
+|---------|----------|
+| **Customer web** | `/q/[slug]` join, live token SSE, alert channel, 2-spot banner |
+| **Receptionist (Flutter)** | Live board, call next / done / no-show, reinstate, undo (5s), SSE |
+| **API** | Postgres queue engine, idempotent 2-spot alerts, optional desk API key |
+| **Owner** | Printable QR standee `/owner/[slug]/qr` |
+| **Notifications** | WhatsApp Cloud API (see WHATSAPP.md); SMS fallback stub |
 
-Quick start: see [docs/SETUP.md](docs/SETUP.md).
+## Quick start
 
 ```powershell
 Copy-Item .env.example .env
 npm run db:up
+npm run db:migrate
+npm run db:seed
 npm run dev:api
 npm run dev:web
+```
+
+Flutter desk: `cd apps\receptionist` → `flutter run`
+
+Demo venue slug: **`clinic-kukatpally-01`**
+
+## Repo layout
+
+```text
+apps/customer-web   # Next.js
+apps/receptionist   # Flutter
+services/api        # FastAPI + Alembic
+infra/              # Docker Postgres (port 15432)
+docs/
 ```

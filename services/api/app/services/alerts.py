@@ -1,7 +1,8 @@
 from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Counter, Token, TokenStatus, Venue
+from app.config import settings
+from app.models import Counter, NotificationChannel, Token, TokenStatus, Venue
 from app.services import notifications
 
 
@@ -51,6 +52,11 @@ async def process_two_spot_alerts(
 async def send_join_confirmation(session: AsyncSession, token: Token, venue: Venue) -> None:
     if token.confirmation_sent:
         return
-    await notifications.send_confirmation(token, venue.slug, venue.name)
-    token.confirmation_sent = True
-    await session.commit()
+    ok = await notifications.send_confirmation(token, venue.slug, venue.name)
+    browser_or_dev = token.notification_channel == NotificationChannel.browser or (
+        not settings.whatsapp_enabled
+        and token.notification_channel == NotificationChannel.whatsapp
+    )
+    if ok or browser_or_dev:
+        token.confirmation_sent = True
+        await session.commit()
