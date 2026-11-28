@@ -1,8 +1,10 @@
 import logging
+
 from urllib.parse import quote
 
 from app.config import settings
 from app.models import NotificationChannel, Token
+from app.services.whatsapp_cloud import send_whatsapp_text
 
 logger = logging.getLogger("queuezero.notifications")
 
@@ -33,12 +35,11 @@ async def send_two_spot_alert(token: Token, venue_slug: str, venue_name: str) ->
 async def _dispatch(token: Token, kind: str, body: str) -> bool:
     channel = token.notification_channel
     logger.info(
-        "[%s] channel=%s phone=%s token=%s message=%s",
+        "[%s] channel=%s phone=%s token=%s",
         kind,
         channel.value,
         token.phone,
         token.display_code,
-        body,
     )
 
     if channel == NotificationChannel.browser:
@@ -58,14 +59,15 @@ async def _dispatch(token: Token, kind: str, body: str) -> bool:
 
 async def _send_whatsapp(phone: str, body: str) -> bool:
     if not settings.whatsapp_enabled:
-        logger.info("(dev) WhatsApp stub — message recorded, provider not configured")
+        logger.info("(dev) WhatsApp disabled — set WHATSAPP_ENABLED=true to send")
         return True
-    # TODO: WhatsApp Cloud API when WHATSAPP_* env vars are set.
-    return False
+    return await send_whatsapp_text(phone, body)
 
 
 async def _send_sms(phone: str, body: str) -> bool:
     if not settings.sms_enabled:
-        logger.info("(dev) SMS stub — message recorded, provider not configured")
-        return True
+        logger.info("(dev) SMS not configured — WhatsApp fallback skipped")
+        return False
+    # TODO: Twilio / MSG91 when SMS_ENABLED and credentials are set.
+    logger.info("(dev) SMS stub to %s", phone)
     return False

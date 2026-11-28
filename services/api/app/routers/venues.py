@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import async_session_factory, get_db
 from app.deps import require_reception_auth
 from app.realtime import channel_for_venue, subscribe, unsubscribe
+from app.config import settings
 from app.schemas import (
     JoinQueueRequest,
     QueueActionResponse,
@@ -14,6 +15,7 @@ from app.schemas import (
     TokenPublicView,
     UndoHint,
     VenuePublicInfo,
+    VenueQrKitInfo,
 )
 from app.services import queue as queue_service
 
@@ -30,6 +32,19 @@ def _action_response(board: QueueBoardState, undo_label: str) -> QueueActionResp
 @router.get("/{slug}", response_model=VenuePublicInfo)
 async def get_venue(slug: str, session: AsyncSession = Depends(get_db)) -> VenuePublicInfo:
     return await queue_service.venue_info(session, slug)
+
+
+@router.get("/{slug}/qr-kit", response_model=VenueQrKitInfo)
+async def qr_kit_info(slug: str, session: AsyncSession = Depends(get_db)) -> VenueQrKitInfo:
+    venue = await queue_service.venue_info(session, slug)
+    base = settings.customer_web_base_url.rstrip("/")
+    path = f"/q/{slug}"
+    return VenueQrKitInfo(
+        slug=venue.slug,
+        name=venue.name,
+        join_path=path,
+        join_url=f"{base}{path}",
+    )
 
 
 @router.post("/{slug}/join", response_model=TokenPublicView, status_code=201)

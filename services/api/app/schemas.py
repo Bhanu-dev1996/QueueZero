@@ -67,3 +67,10 @@ class UndoHint(BaseModel):
 class QueueActionResponse(BaseModel):
     board: QueueBoardState
     undo: UndoHint | None = None
+
+
+class VenueQrKitInfo(BaseModel):
+    slug: str
+    name: str
+    join_path: str
+    join_url: str

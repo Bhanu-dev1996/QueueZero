@@ -112,6 +112,15 @@ Try API: http://127.0.0.1:8000/docs — join via `POST /venues/clinic-kukatpally
   `flutter run --dart-define=RECEPTION_API_KEY=your-secret`
 - Leave `RECEPTION_API_KEY` empty for local dev (no header required).
 
+### Owner QR kit (O-05)
+
+- Printable A5: http://localhost:3000/owner/clinic-kukatpally-01/qr
+- Set `NEXT_PUBLIC_SITE_URL` in `apps/customer-web/.env.local` to the URL **customer phones** use before printing (not `localhost` on a standee).
+
+### WhatsApp alerts
+
+See **[WHATSAPP.md](./WHATSAPP.md)** for Meta Cloud API tokens, templates, and testing.
+
 ## What exists today
 
 - FastAPI queue API + SSE streams (Step 1 backend)

@@ -17,6 +17,15 @@ export default function Home() {
         </a>{" "}
         (API must be running).
       </p>
+      <p className="text-zinc-600">
+        Owner QR standee (O-05):{" "}
+        <a
+          href="/owner/clinic-kukatpally-01/qr"
+          className="font-medium text-teal-700 underline"
+        >
+          /owner/clinic-kukatpally-01/qr
+        </a>
+      </p>
     </main>
   );
 }

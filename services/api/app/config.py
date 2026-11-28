@@ -17,6 +17,19 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("CUSTOMER_WEB_BASE_URL", "NEXT_PUBLIC_CUSTOMER_WEB_URL"),
     )
     whatsapp_enabled: bool = Field(default=False, validation_alias="WHATSAPP_ENABLED")
+    whatsapp_access_token: str = Field(default="", validation_alias="WHATSAPP_ACCESS_TOKEN")
+    whatsapp_phone_number_id: str = Field(
+        default="", validation_alias="WHATSAPP_PHONE_NUMBER_ID"
+    )
+    whatsapp_api_version: str = Field(default="v21.0", validation_alias="WHATSAPP_API_VERSION")
+    whatsapp_default_country_code: str = Field(
+        default="91", validation_alias="WHATSAPP_DEFAULT_COUNTRY_CODE"
+    )
+    whatsapp_use_template: bool = Field(default=False, validation_alias="WHATSAPP_USE_TEMPLATE")
+    whatsapp_template_name: str = Field(default="", validation_alias="WHATSAPP_TEMPLATE_NAME")
+    whatsapp_template_language: str = Field(
+        default="en", validation_alias="WHATSAPP_TEMPLATE_LANGUAGE"
+    )
     sms_enabled: bool = Field(default=False, validation_alias="SMS_ENABLED")
     reception_api_key: str = Field(default="", validation_alias="RECEPTION_API_KEY")
     cors_origins: str = Field(
