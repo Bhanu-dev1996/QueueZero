@@ -109,4 +109,4 @@ Try API: http://127.0.0.1:8000/docs — join via `POST /venues/clinic-kukatpally
 
 - FastAPI queue API + SSE streams (Step 1 backend)
 - Next.js customer join + live token at `/q/[slug]` (Step 2)
-- Flutter placeholder (Step 3 not wired yet)
+- Flutter receptionist board + controls (Step 3)

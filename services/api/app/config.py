@@ -16,6 +16,10 @@ class Settings(BaseSettings):
         default="http://localhost:3000",
         validation_alias=AliasChoices("CORS_ORIGINS", "API_CORS_ORIGINS"),
     )
+    cors_origin_regex: str = Field(
+        default=r"http://(localhost|127\.0\.0\.1)(:\d+)?",
+        validation_alias="CORS_ORIGIN_REGEX",
+    )
 
     @property
     def cors_origin_list(self) -> list[str]:
