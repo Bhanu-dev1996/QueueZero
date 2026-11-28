@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import async_session_factory, get_db
 from app.models import Token
 from app.realtime import channel_for_venue, subscribe, unsubscribe
-from app.schemas import TokenPublicView
+from app.schemas import TokenPublicView, UpdateNotificationChannelRequest
 from app.services import queue as queue_service
 
 router = APIRouter(prefix="/tokens", tags=["tokens"])
@@ -17,6 +17,17 @@ router = APIRouter(prefix="/tokens", tags=["tokens"])
 @router.get("/{token_id}", response_model=TokenPublicView)
 async def get_token(token_id: UUID, session: AsyncSession = Depends(get_db)) -> TokenPublicView:
     return await queue_service.build_token_public_view(session, token_id)
+
+
+@router.patch("/{token_id}/notification-channel", response_model=TokenPublicView)
+async def patch_notification_channel(
+    token_id: UUID,
+    body: UpdateNotificationChannelRequest,
+    session: AsyncSession = Depends(get_db),
+) -> TokenPublicView:
+    return await queue_service.update_notification_channel(
+        session, token_id, body.notification_channel
+    )
 
 
 @router.get("/{token_id}/stream")

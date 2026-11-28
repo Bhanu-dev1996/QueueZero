@@ -6,6 +6,8 @@ export type TokenStatus =
   | "done"
   | "no_show";
 
+export type NotificationChannel = "whatsapp" | "sms" | "browser";
+
 export type VenuePublicInfo = {
   slug: string;
   name: string;
@@ -23,4 +25,8 @@ export type TokenPublicView = {
   estimated_wait_minutes: number;
   venue_name: string;
   venue_slug: string;
+  notification_channel: NotificationChannel;
+  alert_sent: boolean;
+  confirmation_sent: boolean;
+  two_spots_away: boolean;
 };

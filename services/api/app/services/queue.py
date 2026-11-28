@@ -9,9 +9,10 @@ from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.models import Counter, Token, TokenStatus, Venue
+from app.models import Counter, NotificationChannel, Token, TokenStatus, Venue
 from app.schemas import JoinQueueRequest, QueueBoardState, TokenPublicView, TokenSummary, VenuePublicInfo
 from app.realtime import channel_for_venue, publish
+from app.services.alerts import is_two_spot_eligible, process_two_spot_alerts, send_join_confirmation
 
 _PHONE_RE = re.compile(r"^\+?[0-9]{10,15}$")
 
@@ -61,12 +62,14 @@ async def join_queue(session: AsyncSession, slug: str, body: JoinQueueRequest) -
         status=TokenStatus.waiting,
         customer_name=body.name.strip(),
         phone=phone,
+        notification_channel=body.notification_channel,
     )
     session.add(token)
     await session.commit()
     await session.refresh(token)
 
-    await publish(channel_for_venue(venue.id), {"event": "queue_updated", "venue_slug": slug})
+    await send_join_confirmation(session, token, venue)
+    await _after_queue_change(session, venue, slug)
     return token
 
 
@@ -93,6 +96,7 @@ async def build_token_public_view(session: AsyncSession, token_id: UUID) -> Toke
     now_serving = (
         display_code(counter.current_serving_number) if counter.current_serving_number > 0 else None
     )
+    two_spots = is_two_spot_eligible(token.token_number, counter.current_serving_number)
     return TokenPublicView(
         id=token.id,
         display_code=token.display_code,
@@ -102,6 +106,10 @@ async def build_token_public_view(session: AsyncSession, token_id: UUID) -> Toke
         estimated_wait_minutes=ahead * venue.average_service_minutes,
         venue_name=venue.name,
         venue_slug=venue.slug,
+        notification_channel=token.notification_channel,
+        alert_sent=token.alert_sent,
+        confirmation_sent=token.confirmation_sent,
+        two_spots_away=two_spots or token.alert_sent,
     )
 
 
@@ -125,7 +133,7 @@ async def load_board(session: AsyncSession, slug: str) -> QueueBoardState:
     )
     tokens = list(result.scalars().all())
     serving = next((t for t in tokens if t.status == TokenStatus.serving), None)
-    waiting = [t for t in tokens if t.status == TokenStatus.waiting]
+    waiting = [t for t in tokens if t.status in (TokenStatus.waiting, TokenStatus.alerted)]
     on_hold = [t for t in tokens if t.status in (TokenStatus.held, TokenStatus.no_show)]
 
     current = counter.current_serving_number
@@ -148,8 +156,25 @@ async def load_board(session: AsyncSession, slug: str) -> QueueBoardState:
     )
 
 
-async def _notify(session: AsyncSession, venue_id: UUID, slug: str) -> None:
-    await publish(channel_for_venue(venue_id), {"event": "queue_updated", "venue_slug": slug})
+async def _after_queue_change(session: AsyncSession, venue: Venue, slug: str) -> None:
+    venue = await get_venue_by_slug(session, slug)
+    counter = primary_counter(venue)
+    await process_two_spot_alerts(session, venue, counter)
+    await publish(channel_for_venue(venue.id), {"event": "queue_updated", "venue_slug": slug})
+
+
+async def update_notification_channel(
+    session: AsyncSession,
+    token_id: UUID,
+    channel: NotificationChannel,
+) -> TokenPublicView:
+    result = await session.execute(select(Token).where(Token.id == token_id))
+    token = result.scalar_one_or_none()
+    if token is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Token not found")
+    token.notification_channel = channel
+    await session.commit()
+    return await build_token_public_view(session, token_id)
 
 
 async def call_next(session: AsyncSession, slug: str) -> QueueBoardState:
@@ -186,7 +211,8 @@ async def call_next(session: AsyncSession, slug: str) -> QueueBoardState:
     nxt.status = TokenStatus.serving
     counter.current_serving_number = nxt.token_number
     await session.commit()
-    await _notify(session, venue.id, slug)
+    await session.refresh(venue)
+    await _after_queue_change(session, venue, slug)
     return await load_board(session, slug)
 
 
@@ -212,7 +238,7 @@ async def mark_done(session: AsyncSession, slug: str) -> QueueBoardState:
     token.served_at = datetime.now(timezone.utc)
     counter.current_serving_number = 0
     await session.commit()
-    await _notify(session, venue.id, slug)
+    await _after_queue_change(session, venue, slug)
     return await load_board(session, slug)
 
 
@@ -237,7 +263,7 @@ async def mark_no_show(session: AsyncSession, slug: str) -> QueueBoardState:
     token.status = TokenStatus.held
     counter.current_serving_number = 0
     await session.commit()
-    await _notify(session, venue.id, slug)
+    await _after_queue_change(session, venue, slug)
     return await load_board(session, slug)
 
 
@@ -255,7 +281,7 @@ async def reinstate_token(session: AsyncSession, slug: str, token_id: UUID) -> Q
 
     token.status = TokenStatus.waiting
     await session.commit()
-    await _notify(session, venue.id, slug)
+    await _after_queue_change(session, venue, slug)
     return await load_board(session, slug)
 
 

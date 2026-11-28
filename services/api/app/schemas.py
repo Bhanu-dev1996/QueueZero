@@ -3,12 +3,17 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from app.models import TokenStatus, VenueCategory
+from app.models import NotificationChannel, TokenStatus, VenueCategory
 
 
 class JoinQueueRequest(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     phone: str = Field(min_length=10, max_length=32)
+    notification_channel: NotificationChannel = NotificationChannel.whatsapp
+
+
+class UpdateNotificationChannelRequest(BaseModel):
+    notification_channel: NotificationChannel
 
 
 class TokenPublicView(BaseModel):
@@ -20,6 +25,10 @@ class TokenPublicView(BaseModel):
     estimated_wait_minutes: int
     venue_name: str
     venue_slug: str
+    notification_channel: NotificationChannel
+    alert_sent: bool
+    confirmation_sent: bool
+    two_spots_away: bool
 
 
 class TokenSummary(BaseModel):

@@ -1,0 +1,71 @@
+import logging
+from urllib.parse import quote
+
+from app.config import settings
+from app.models import NotificationChannel, Token
+
+logger = logging.getLogger("queuezero.notifications")
+
+
+def _queue_link(slug: str, token_id: str) -> str:
+    base = settings.customer_web_base_url.rstrip("/")
+    return f"{base}/q/{quote(slug)}?token={token_id}"
+
+
+async def send_confirmation(token: Token, venue_slug: str, venue_name: str) -> bool:
+    link = _queue_link(venue_slug, str(token.id))
+    body = (
+        f"{venue_name}: your token is {token.display_code}. "
+        f"Track your queue: {link}"
+    )
+    return await _dispatch(token, "confirmation", body)
+
+
+async def send_two_spot_alert(token: Token, venue_slug: str, venue_name: str) -> bool:
+    link = _queue_link(venue_slug, str(token.id))
+    body = (
+        f"{venue_name}: {token.display_code} — you're about 2 spots away. "
+        f"Please head over. {link}"
+    )
+    return await _dispatch(token, "two_spot_alert", body)
+
+
+async def _dispatch(token: Token, kind: str, body: str) -> bool:
+    channel = token.notification_channel
+    logger.info(
+        "[%s] channel=%s phone=%s token=%s message=%s",
+        kind,
+        channel.value,
+        token.phone,
+        token.display_code,
+        body,
+    )
+
+    if channel == NotificationChannel.browser:
+        return True
+
+    whatsapp_ok = await _send_whatsapp(token.phone, body)
+    if channel == NotificationChannel.whatsapp:
+        if whatsapp_ok:
+            return True
+        return await _send_sms(token.phone, body)
+
+    if channel == NotificationChannel.sms:
+        return await _send_sms(token.phone, body)
+
+    return False
+
+
+async def _send_whatsapp(phone: str, body: str) -> bool:
+    if not settings.whatsapp_enabled:
+        logger.info("(dev) WhatsApp stub — message recorded, provider not configured")
+        return True
+    # TODO: WhatsApp Cloud API when WHATSAPP_* env vars are set.
+    return False
+
+
+async def _send_sms(phone: str, body: str) -> bool:
+    if not settings.sms_enabled:
+        logger.info("(dev) SMS stub — message recorded, provider not configured")
+        return True
+    return False

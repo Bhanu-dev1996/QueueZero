@@ -45,8 +45,22 @@ export function VenueQueue({ slug, venue }: Props) {
     };
   }, [tokenId, tokenView, slug]);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const fromQuery = params.get("token");
+    if (fromQuery) {
+      setTokenId(fromQuery);
+      localStorage.setItem(storageKey(slug), fromQuery);
+    }
+  }, [slug]);
+
   const handleJoin = useCallback(
-    async (body: { name: string; phone: string }) => {
+    async (body: {
+      name: string;
+      phone: string;
+      notification_channel: import("@/lib/types").NotificationChannel;
+    }) => {
       const view = await joinQueue(slug, body);
       localStorage.setItem(storageKey(slug), view.id);
       setTokenId(view.id);

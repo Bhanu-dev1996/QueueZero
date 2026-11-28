@@ -2,15 +2,22 @@
 
 import { useState } from "react";
 
+import type { NotificationChannel } from "@/lib/types";
+
 type Props = {
   venueName: string;
   disabled?: boolean;
-  onSubmit: (data: { name: string; phone: string }) => Promise<void>;
+  onSubmit: (data: {
+    name: string;
+    phone: string;
+    notification_channel: NotificationChannel;
+  }) => Promise<void>;
 };
 
 export function JoinForm({ venueName, disabled, onSubmit }: Props) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [channel, setChannel] = useState<NotificationChannel>("whatsapp");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -19,7 +26,11 @@ export function JoinForm({ venueName, disabled, onSubmit }: Props) {
     setError(null);
     setLoading(true);
     try {
-      await onSubmit({ name: name.trim(), phone: phone.trim() });
+      await onSubmit({
+        name: name.trim(),
+        phone: phone.trim(),
+        notification_channel: channel,
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
     } finally {
@@ -57,6 +68,28 @@ export function JoinForm({ venueName, disabled, onSubmit }: Props) {
           disabled={disabled || loading}
         />
       </label>
+      <fieldset className="flex flex-col gap-2 text-sm">
+        <legend className="font-medium text-zinc-800">Alert me via</legend>
+        {(
+          [
+            ["whatsapp", "WhatsApp"],
+            ["sms", "SMS"],
+            ["browser", "This screen only"],
+          ] as const
+        ).map(([value, label]) => (
+          <label key={value} className="flex items-center gap-2">
+            <input
+              type="radio"
+              name="channel"
+              value={value}
+              checked={channel === value}
+              onChange={() => setChannel(value)}
+              disabled={disabled || loading}
+            />
+            {label}
+          </label>
+        ))}
+      </fieldset>
       {error ? (
         <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
           {error}

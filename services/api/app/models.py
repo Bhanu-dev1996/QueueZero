@@ -26,6 +26,12 @@ class TokenStatus(str, enum.Enum):
     no_show = "no_show"
 
 
+class NotificationChannel(str, enum.Enum):
+    whatsapp = "whatsapp"
+    sms = "sms"
+    browser = "browser"
+
+
 class Venue(Base):
     __tablename__ = "venues"
 
@@ -69,7 +75,12 @@ class Token(Base):
     )
     customer_name: Mapped[str] = mapped_column(String(200))
     phone: Mapped[str] = mapped_column(String(32))
+    notification_channel: Mapped[NotificationChannel] = mapped_column(
+        Enum(NotificationChannel, name="notification_channel"),
+        default=NotificationChannel.whatsapp,
+    )
     alert_sent: Mapped[bool] = mapped_column(Boolean, default=False)
+    confirmation_sent: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     served_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
