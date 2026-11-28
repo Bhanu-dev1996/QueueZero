@@ -13,10 +13,15 @@ class SseClient {
   StreamSubscription<List<int>>? _subscription;
   String _buffer = '';
 
-  Future<void> connect(Uri url, SseEventHandler onEvent) async {
+  Future<void> connect(
+    Uri url,
+    SseEventHandler onEvent, {
+    Map<String, String> headers = const {},
+  }) async {
     await disconnect();
     final request = http.Request('GET', url);
     request.headers['Accept'] = 'text/event-stream';
+    request.headers.addAll(headers);
     final response = await _client.send(request);
     if (response.statusCode != 200) {
       throw HttpException('SSE failed: ${response.statusCode}');

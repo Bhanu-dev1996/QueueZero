@@ -57,3 +57,13 @@ class VenuePublicInfo(BaseModel):
     category: VenueCategory
     is_open: bool
     average_service_minutes: int
+
+
+class UndoHint(BaseModel):
+    label: str
+    expires_in_seconds: int = 5
+
+
+class QueueActionResponse(BaseModel):
+    board: QueueBoardState
+    undo: UndoHint | None = None

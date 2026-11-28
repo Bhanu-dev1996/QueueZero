@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/queue_api.dart';
 import '../config.dart';
+import '../models/queue_action_result.dart';
 import '../models/queue_board.dart';
 import '../services/sse_client.dart';
 
@@ -51,7 +52,9 @@ class BoardController extends Notifier<AsyncValue<QueueBoardState>> {
   Future<void> _startSse() async {
     _sse ??= SseClient(_api.client);
     try {
-      await _sse!.connect(_api.boardStreamUri(_slug), (event, data) {
+      await _sse!.connect(
+        _api.boardStreamUri(_slug),
+        (event, data) {
         if (event == 'queue_state') {
           try {
             final board = QueueBoardState.fromJson(
@@ -60,7 +63,9 @@ class BoardController extends Notifier<AsyncValue<QueueBoardState>> {
             state = AsyncValue.data(board);
           } catch (_) {}
         }
-      });
+        },
+        headers: _api.streamHeaders,
+      );
     } catch (_) {
       _scheduleReconnect();
     }
@@ -78,31 +83,40 @@ class BoardController extends Notifier<AsyncValue<QueueBoardState>> {
     await _sse?.disconnect();
   }
 
-  Future<void> callNext() async {
-    await _act(() => _api.callNext(_slug), haptic: true);
+  Future<String?> callNext() async {
+    return _act(() => _api.callNext(_slug), haptic: true);
   }
 
-  Future<void> markDone() async {
-    await _act(() => _api.markDone(_slug));
+  Future<String?> markDone() async {
+    return _act(() => _api.markDone(_slug));
   }
 
-  Future<void> markNoShow() async {
-    await _act(() => _api.markNoShow(_slug));
+  Future<String?> markNoShow() async {
+    return _act(() => _api.markNoShow(_slug));
   }
 
-  Future<void> reinstate(String tokenId) async {
-    await _act(() => _api.reinstate(_slug, tokenId));
+  Future<String?> reinstate(String tokenId) async {
+    return _act(() => _api.reinstate(_slug, tokenId));
   }
 
-  Future<void> _act(
-    Future<QueueBoardState> Function() fn, {
+  Future<void> undo() async {
+    final board = await _api.undo(_slug);
+    state = AsyncValue.data(board);
+  }
+
+  Future<String?> _act(
+    Future<dynamic> Function() fn, {
     bool haptic = false,
   }) async {
     final previous = state.value;
     try {
       if (haptic) await HapticFeedback.mediumImpact();
-      final board = await fn();
-      state = AsyncValue.data(board);
+      final result = await fn();
+      if (result is QueueActionResult) {
+        state = AsyncValue.data(result.board);
+        return result.undoLabel;
+      }
+      return null;
     } on QueueApiException {
       if (previous != null) state = AsyncValue.data(previous);
       rethrow;

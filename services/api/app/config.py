@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     )
     whatsapp_enabled: bool = Field(default=False, validation_alias="WHATSAPP_ENABLED")
     sms_enabled: bool = Field(default=False, validation_alias="SMS_ENABLED")
+    reception_api_key: str = Field(default="", validation_alias="RECEPTION_API_KEY")
     cors_origins: str = Field(
         default="http://localhost:3000",
         validation_alias=AliasChoices("CORS_ORIGINS", "API_CORS_ORIGINS"),

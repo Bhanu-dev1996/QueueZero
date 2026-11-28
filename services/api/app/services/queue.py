@@ -13,6 +13,7 @@ from app.models import Counter, NotificationChannel, Token, TokenStatus, Venue
 from app.schemas import JoinQueueRequest, QueueBoardState, TokenPublicView, TokenSummary, VenuePublicInfo
 from app.realtime import channel_for_venue, publish
 from app.services.alerts import is_two_spot_eligible, process_two_spot_alerts, send_join_confirmation
+from app.services.undo import capture_snapshot, restore_snapshot, store_undo
 
 _PHONE_RE = re.compile(r"^\+?[0-9]{10,15}$")
 
@@ -177,9 +178,10 @@ async def update_notification_channel(
     return await build_token_public_view(session, token_id)
 
 
-async def call_next(session: AsyncSession, slug: str) -> QueueBoardState:
+async def call_next(session: AsyncSession, slug: str) -> tuple[QueueBoardState, str]:
     venue = await get_venue_by_slug(session, slug)
     counter = primary_counter(venue)
+    undo_snap = await capture_snapshot(session, counter)
 
     if counter.current_serving_number > 0:
         result = await session.execute(
@@ -200,7 +202,12 @@ async def call_next(session: AsyncSession, slug: str) -> QueueBoardState:
 
     result = await session.execute(
         select(Token)
-        .where(and_(Token.counter_id == counter.id, Token.status == TokenStatus.waiting))
+        .where(
+            and_(
+                Token.counter_id == counter.id,
+                Token.status.in_([TokenStatus.waiting, TokenStatus.alerted]),
+            )
+        )
         .order_by(Token.token_number.asc())
         .limit(1)
     )
@@ -211,14 +218,17 @@ async def call_next(session: AsyncSession, slug: str) -> QueueBoardState:
     nxt.status = TokenStatus.serving
     counter.current_serving_number = nxt.token_number
     await session.commit()
+    label = f"Called {nxt.display_code}"
+    store_undo(slug, undo_snap, label)
     await session.refresh(venue)
     await _after_queue_change(session, venue, slug)
-    return await load_board(session, slug)
+    return await load_board(session, slug), label
 
 
-async def mark_done(session: AsyncSession, slug: str) -> QueueBoardState:
+async def mark_done(session: AsyncSession, slug: str) -> tuple[QueueBoardState, str]:
     venue = await get_venue_by_slug(session, slug)
     counter = primary_counter(venue)
+    undo_snap = await capture_snapshot(session, counter)
     if counter.current_serving_number <= 0:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="No token is being served")
 
@@ -238,13 +248,16 @@ async def mark_done(session: AsyncSession, slug: str) -> QueueBoardState:
     token.served_at = datetime.now(timezone.utc)
     counter.current_serving_number = 0
     await session.commit()
+    label = f"Marked {token.display_code} done"
+    store_undo(slug, undo_snap, label)
     await _after_queue_change(session, venue, slug)
-    return await load_board(session, slug)
+    return await load_board(session, slug), label
 
 
-async def mark_no_show(session: AsyncSession, slug: str) -> QueueBoardState:
+async def mark_no_show(session: AsyncSession, slug: str) -> tuple[QueueBoardState, str]:
     venue = await get_venue_by_slug(session, slug)
     counter = primary_counter(venue)
+    undo_snap = await capture_snapshot(session, counter)
     if counter.current_serving_number <= 0:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="No token is being served")
 
@@ -263,13 +276,18 @@ async def mark_no_show(session: AsyncSession, slug: str) -> QueueBoardState:
     token.status = TokenStatus.held
     counter.current_serving_number = 0
     await session.commit()
+    label = f"Marked {token.display_code} no-show"
+    store_undo(slug, undo_snap, label)
     await _after_queue_change(session, venue, slug)
-    return await load_board(session, slug)
+    return await load_board(session, slug), label
 
 
-async def reinstate_token(session: AsyncSession, slug: str, token_id: UUID) -> QueueBoardState:
+async def reinstate_token(
+    session: AsyncSession, slug: str, token_id: UUID
+) -> tuple[QueueBoardState, str]:
     venue = await get_venue_by_slug(session, slug)
     counter = primary_counter(venue)
+    undo_snap = await capture_snapshot(session, counter)
     result = await session.execute(
         select(Token).where(and_(Token.id == token_id, Token.venue_id == venue.id))
     )
@@ -281,6 +299,21 @@ async def reinstate_token(session: AsyncSession, slug: str, token_id: UUID) -> Q
 
     token.status = TokenStatus.waiting
     await session.commit()
+    label = f"Reinstated {token.display_code}"
+    store_undo(slug, undo_snap, label)
+    await _after_queue_change(session, venue, slug)
+    return await load_board(session, slug), label
+
+
+async def undo_last_action(session: AsyncSession, slug: str) -> QueueBoardState:
+    venue = await get_venue_by_slug(session, slug)
+    counter = primary_counter(venue)
+    restored = await restore_snapshot(session, slug, counter)
+    if not restored:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Nothing to undo or the window expired",
+        )
     await _after_queue_change(session, venue, slug)
     return await load_board(session, slug)
 

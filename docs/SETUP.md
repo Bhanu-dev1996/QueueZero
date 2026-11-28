@@ -105,6 +105,13 @@ Demo venue slug: `clinic-kukatpally-01`
 
 Try API: http://127.0.0.1:8000/docs — join via `POST /venues/clinic-kukatpally-01/join`
 
+### Desk polish (undo + optional auth)
+
+- After **Call next / Done / No-show / Reinstate**, Flutter shows a **5s Undo** snackbar (R-06).
+- Set `RECEPTION_API_KEY` in `.env` to lock desk routes; pass the same value to Flutter:
+  `flutter run --dart-define=RECEPTION_API_KEY=your-secret`
+- Leave `RECEPTION_API_KEY` empty for local dev (no header required).
+
 ## What exists today
 
 - FastAPI queue API + SSE streams (Step 1 backend)

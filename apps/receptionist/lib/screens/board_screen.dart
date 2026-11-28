@@ -123,13 +123,32 @@ class BoardScreen extends ConsumerWidget {
   Future<void> _runAction(
     BuildContext context,
     WidgetRef ref,
-    Future<void> Function() action,
+    Future<String?> Function() action,
   ) async {
+    final messenger = ScaffoldMessenger.of(context);
     try {
-      await action();
+      final undoLabel = await action();
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Updated'), duration: Duration(seconds: 2)),
+      if (undoLabel == null) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('$undoLabel — Undo'),
+          duration: const Duration(seconds: 5),
+          action: SnackBarAction(
+            label: 'Undo',
+            onPressed: () async {
+              try {
+                await ref.read(boardControllerProvider.notifier).undo();
+              } on QueueApiException catch (e) {
+                if (context.mounted) {
+                  messenger.showSnackBar(
+                    SnackBar(content: Text(e.message)),
+                  );
+                }
+              }
+            },
+          ),
+        ),
       );
     } on QueueApiException catch (e) {
       if (!context.mounted) return;
