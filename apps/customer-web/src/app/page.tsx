@@ -8,9 +8,14 @@ export default function Home() {
         QueueZero — customer web
       </h1>
       <p className="text-zinc-600">
-        Monorepo scaffold is ready. Queue join and live token screens will live
-        at <code className="rounded bg-zinc-100 px-1">/q/[slug]</code> during
-        implementation.
+        Customer join + live token are on{" "}
+        <a
+          href="/q/clinic-kukatpally-01"
+          className="font-medium text-teal-700 underline"
+        >
+          /q/clinic-kukatpally-01
+        </a>{" "}
+        (API must be running).
       </p>
     </main>
   );

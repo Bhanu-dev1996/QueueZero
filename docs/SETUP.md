@@ -108,5 +108,5 @@ Try API: http://127.0.0.1:8000/docs — join via `POST /venues/clinic-kukatpally
 ## What exists today
 
 - FastAPI queue API + SSE streams (Step 1 backend)
-- Next.js placeholder UI (Step 2 not wired yet)
+- Next.js customer join + live token at `/q/[slug]` (Step 2)
 - Flutter placeholder (Step 3 not wired yet)

@@ -10,4 +10,6 @@ npm run dev
 
 From repo root: `npm run dev:web`
 
-Set `NEXT_PUBLIC_API_URL` in `.env.local` (see root `.env.example`).
+Copy `.env.local.example` to `.env.local` and set `NEXT_PUBLIC_API_URL`.
+
+Demo: http://localhost:3000/q/clinic-kukatpally-01 (API + DB must be running).

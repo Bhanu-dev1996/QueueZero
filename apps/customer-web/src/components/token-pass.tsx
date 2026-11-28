@@ -1,0 +1,133 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+import { tokenStreamUrl } from "@/lib/api";
+import type { TokenPublicView, TokenStatus } from "@/lib/types";
+
+function statusMessage(status: TokenStatus): string | null {
+  if (status === "held" || status === "no_show") {
+    return "Your token is on hold. Please check with reception.";
+  }
+  if (status === "done") {
+    return "Your visit is complete. Thank you!";
+  }
+  if (status === "serving") {
+    return "You are being served now.";
+  }
+  return null;
+}
+
+function alertLabel(status: TokenStatus, peopleAhead: number): string {
+  if (status === "held" || status === "no_show" || status === "done") {
+    return "—";
+  }
+  if (peopleAhead <= 2) {
+    return "Almost your turn (2-spot alert in Phase 2)";
+  }
+  return "Waiting — alert will notify you when close";
+}
+
+type Props = {
+  initial: TokenPublicView;
+  tokenId: string;
+};
+
+export function TokenPass({ initial, tokenId }: Props) {
+  const [view, setView] = useState<TokenPublicView>(initial);
+  const [live, setLive] = useState(true);
+
+  useEffect(() => {
+    const url = tokenStreamUrl(tokenId);
+    const source = new EventSource(url);
+
+    const onToken = (event: MessageEvent) => {
+      try {
+        setView(JSON.parse(event.data) as TokenPublicView);
+        setLive(true);
+      } catch {
+        /* ignore parse errors */
+      }
+    };
+
+    source.addEventListener("token_state", onToken);
+    source.onerror = () => setLive(false);
+
+    return () => source.close();
+  }, [tokenId]);
+
+  const note = statusMessage(view.status);
+  const wait =
+    view.status === "waiting" || view.status === "alerted"
+      ? `~${view.estimated_wait_minutes} mins`
+      : "—";
+
+  return (
+    <motionlessPass>
+      <header className="flex items-center justify-between text-xs text-zinc-500">
+        <span>{view.venue_name}</span>
+        <span className={live ? "text-teal-700" : "text-amber-600"}>
+          {live ? "Live" : "Reconnecting…"}
+        </span>
+      </header>
+
+      <section className="grid gap-4 rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+        <Metric label="Your token" value={view.display_code} large />
+        <Metric
+          label="Now serving"
+          value={view.now_serving_code ?? "—"}
+        />
+        <Metric label="Estimated wait" value={wait} />
+        <Metric label="Alert status" value={alertLabel(view.status, view.people_ahead)} small />
+      </section>
+
+      {view.people_ahead > 0 &&
+      (view.status === "waiting" || view.status === "alerted") ? (
+        <p className="text-center text-sm text-zinc-600">
+          {view.people_ahead} {view.people_ahead === 1 ? "person" : "people"} ahead of you
+        </p>
+      ) : null}
+
+      {note ? (
+        <p className="rounded-lg bg-amber-50 px-3 py-2 text-center text-sm text-amber-900">
+          {note}
+        </p>
+      ) : null}
+    </motionlessPass>
+  );
+}
+
+function motionlessPass({ children }: { children: React.ReactNode }) {
+  return <div className="flex w-full flex-col gap-5">{children}</div>;
+}
+
+function Metric({
+  label,
+  value,
+  large,
+  small,
+}: {
+  label: string;
+  value: string;
+  large?: boolean;
+  small?: boolean;
+}) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      <span className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+        {label}
+      </span>
+      <span
+        className={
+          large
+            ? "font-mono text-4xl font-semibold text-teal-800"
+            : small
+              ? "text-sm text-zinc-700"
+              : "font-mono text-2xl font-semibold text-zinc-900"
+        }
+      >
+        {value}
+      </span>
+    </div>
+  );
+}
