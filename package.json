@@ -1,0 +1,12 @@
+{
+  "name": "queuezero",
+  "private": true,
+  "description": "QueueZero monorepo",
+  "scripts": {
+    "db:up": "docker compose -f infra/docker-compose.yml --env-file .env up -d",
+    "db:down": "docker compose -f infra/docker-compose.yml --env-file .env down",
+    "db:logs": "docker compose -f infra/docker-compose.yml logs -f postgres",
+    "dev:api": "cd services/api && .venv\\Scripts\\python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000",
+    "dev:web": "npm run dev --prefix apps/customer-web"
+  }
+}

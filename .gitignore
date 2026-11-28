@@ -1,0 +1,47 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Env
+.env
+.env.local
+.env.*.local
+
+# Next.js
+apps/customer-web/.next/
+apps/customer-web/out/
+apps/customer-web/next-env.d.ts
+
+# Flutter / Dart
+apps/receptionist/.dart_tool/
+apps/receptionist/build/
+apps/receptionist/.flutter-plugins
+apps/receptionist/.flutter-plugins-dependencies
+
+# IDE
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json.example
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+
+# Docker volumes (local)
+infra/postgres-data/

@@ -1,0 +1,1 @@
+"""QueueZero API — setup scaffold; queue logic comes in implementation phase."""
