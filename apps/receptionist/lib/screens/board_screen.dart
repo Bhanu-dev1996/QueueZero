@@ -35,89 +35,129 @@ class BoardScreen extends ConsumerWidget {
         ),
         data: (board) => RefreshIndicator(
           onRefresh: () => ref.read(boardControllerProvider.notifier).refresh(),
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Text(
-                board.venueName,
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final wide = constraints.maxWidth >= 720;
+              final header = [
+                Text(
+                  board.venueName,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    fontSize: wide ? 28 : null,
+                  ),
                 ),
-              ),
-              Text(
-                'Venue: $slug · API: $apiBaseUrl',
-                style: theme.textTheme.bodySmall,
-              ),
-              const SizedBox(height: 16),
-              _ControlBar(
-                hasServing: board.nowServing != null,
-                onCallNext: () => _runAction(
-                  context,
-                  ref,
-                  () => ref.read(boardControllerProvider.notifier).callNext(),
+                Text(
+                  'Venue: $slug · API: $apiBaseUrl',
+                  style: theme.textTheme.bodySmall,
                 ),
-                onDone: () => _runAction(
-                  context,
-                  ref,
-                  () => ref.read(boardControllerProvider.notifier).markDone(),
+                const SizedBox(height: 16),
+                _ControlBar(
+                  wide: wide,
+                  hasServing: board.nowServing != null,
+                  onCallNext: () => _runAction(
+                    context,
+                    ref,
+                    () => ref.read(boardControllerProvider.notifier).callNext(),
+                  ),
+                  onDone: () => _runAction(
+                    context,
+                    ref,
+                    () => ref.read(boardControllerProvider.notifier).markDone(),
+                  ),
+                  onNoShow: () => _runAction(
+                    context,
+                    ref,
+                    () => ref.read(boardControllerProvider.notifier).markNoShow(),
+                  ),
+                  onRecall: board.nowServing != null
+                      ? () => _runRecall(context, ref)
+                      : null,
                 ),
-                onNoShow: () => _runAction(
-                  context,
-                  ref,
-                  () => ref.read(boardControllerProvider.notifier).markNoShow(),
+              ];
+
+              final sections = [
+                _Section(
+                  title: 'Now serving',
+                  highlight: true,
+                  children: board.nowServing != null
+                      ? [_TokenTile(token: board.nowServing!, large: wide)]
+                      : [const _EmptyHint('Tap Call next')],
                 ),
-              ),
-              const SizedBox(height: 20),
-              _Section(
-                title: 'Now serving',
-                highlight: true,
-                children: board.nowServing != null
-                    ? [_TokenTile(token: board.nowServing!)]
-                    : [const _EmptyHint('Tap Call next')],
-              ),
-              _Section(
-                title: 'Next up (≤2 spots)',
-                children: board.nextUp.isEmpty
-                    ? [const _EmptyHint('None yet')]
-                    : board.nextUp
-                        .map((t) => _TokenTile(token: t))
-                        .toList(),
-              ),
-              _Section(
-                title: 'Waiting',
-                children: board.waiting.isEmpty
-                    ? [const _EmptyHint('Empty')]
-                    : board.waiting
-                        .map((t) => _TokenTile(token: t))
-                        .toList(),
-              ),
-              _Section(
-                title: 'On hold / no-show',
-                children: board.onHold.isEmpty
-                    ? [const _EmptyHint('None')]
-                    : board.onHold
-                        .map(
-                          (t) => _TokenTile(
-                            token: t,
-                            trailing: TextButton(
-                              onPressed: () => _runAction(
-                                context,
-                                ref,
-                                () => ref
-                                    .read(boardControllerProvider.notifier)
-                                    .reinstate(t.id),
+                _Section(
+                  title: 'Next up (≤2 spots)',
+                  children: board.nextUp.isEmpty
+                      ? [const _EmptyHint('None yet')]
+                      : board.nextUp.map((t) => _TokenTile(token: t)).toList(),
+                ),
+                _Section(
+                  title: 'Waiting',
+                  children: board.waiting.isEmpty
+                      ? [const _EmptyHint('Empty')]
+                      : board.waiting.map((t) => _TokenTile(token: t)).toList(),
+                ),
+                _Section(
+                  title: 'On hold / no-show',
+                  children: board.onHold.isEmpty
+                      ? [const _EmptyHint('None')]
+                      : board.onHold
+                          .map(
+                            (t) => _TokenTile(
+                              token: t,
+                              trailing: TextButton(
+                                onPressed: () => _runAction(
+                                  context,
+                                  ref,
+                                  () => ref
+                                      .read(boardControllerProvider.notifier)
+                                      .reinstate(t.id),
+                                ),
+                                child: const Text('Reinstate'),
                               ),
-                              child: const Text('Reinstate'),
                             ),
-                          ),
-                        )
-                        .toList(),
-              ),
-            ],
+                          )
+                          .toList(),
+                ),
+              ];
+
+              if (!wide) {
+                return ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [...header, const SizedBox(height: 20), ...sections],
+                );
+              }
+
+              return ListView(
+                padding: const EdgeInsets.all(24),
+                children: [
+                  ...header,
+                  const SizedBox(height: 24),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(flex: 2, child: Column(children: [sections.first])),
+                      const SizedBox(width: 24),
+                      Expanded(flex: 3, child: Column(children: sections.sublist(1))),
+                    ],
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ),
     );
+  }
+
+  Future<void> _runRecall(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final msg = await ref.read(boardControllerProvider.notifier).recall();
+      if (!context.mounted || msg == null) return;
+      messenger.showSnackBar(SnackBar(content: Text(msg)));
+    } on QueueApiException catch (e) {
+      if (!context.mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
   }
 
   Future<void> _runAction(
@@ -153,7 +193,8 @@ class BoardScreen extends ConsumerWidget {
     } on QueueApiException catch (e) {
       if (!context.mounted) return;
       await HapticFeedback.heavyImpact();
-      ScaffoldMessenger.of(context).showSnackBar(
+      if (!context.mounted) return;
+      messenger.showSnackBar(
         SnackBar(
           content: Text(e.message),
           duration: const Duration(seconds: 4),
@@ -166,28 +207,34 @@ class BoardScreen extends ConsumerWidget {
 
 class _ControlBar extends StatelessWidget {
   const _ControlBar({
+    required this.wide,
     required this.hasServing,
     required this.onCallNext,
     required this.onDone,
     required this.onNoShow,
+    this.onRecall,
   });
 
+  final bool wide;
   final bool hasServing;
   final VoidCallback onCallNext;
   final VoidCallback onDone;
   final VoidCallback onNoShow;
+  final VoidCallback? onRecall;
 
   @override
   Widget build(BuildContext context) {
+    final callHeight = wide ? 72.0 : 64.0;
+    final fontSize = wide ? 22.0 : 20.0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SizedBox(
-          height: 64,
+          height: callHeight,
           child: FilledButton.icon(
             onPressed: onCallNext,
-            icon: const Icon(Icons.campaign, size: 28),
-            label: const Text('Call next', style: TextStyle(fontSize: 20)),
+            icon: Icon(Icons.campaign, size: wide ? 32 : 28),
+            label: Text('Call next', style: TextStyle(fontSize: fontSize)),
             style: FilledButton.styleFrom(
               backgroundColor: const Color(0xFF0F766E),
               shape: RoundedRectangleBorder(
@@ -203,10 +250,10 @@ class _ControlBar extends StatelessWidget {
               child: OutlinedButton(
                 onPressed: hasServing ? onDone : null,
                 style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(52),
+                  minimumSize: Size.fromHeight(wide ? 56 : 52),
                   foregroundColor: Colors.green.shade900,
                 ),
-                child: const Text('Done', style: TextStyle(fontSize: 16)),
+                child: Text('Done', style: TextStyle(fontSize: wide ? 18 : 16)),
               ),
             ),
             const SizedBox(width: 12),
@@ -214,14 +261,25 @@ class _ControlBar extends StatelessWidget {
               child: OutlinedButton(
                 onPressed: hasServing ? onNoShow : null,
                 style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(52),
+                  minimumSize: Size.fromHeight(wide ? 56 : 52),
                   foregroundColor: Colors.orange.shade900,
                 ),
-                child: const Text('No-show', style: TextStyle(fontSize: 16)),
+                child: Text('No-show', style: TextStyle(fontSize: wide ? 18 : 16)),
               ),
             ),
           ],
         ),
+        if (onRecall != null) ...[
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: onRecall,
+            icon: const Icon(Icons.notifications_active_outlined),
+            label: const Text('Recall / ring current'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: Size.fromHeight(wide ? 52 : 48),
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -262,10 +320,11 @@ class _Section extends StatelessWidget {
 }
 
 class _TokenTile extends StatelessWidget {
-  const _TokenTile({required this.token, this.trailing});
+  const _TokenTile({required this.token, this.trailing, this.large = false});
 
   final TokenSummary token;
   final Widget? trailing;
+  final bool large;
 
   @override
   Widget build(BuildContext context) {
@@ -274,7 +333,10 @@ class _TokenTile extends StatelessWidget {
       child: ListTile(
         title: Text(
           token.displayCode,
-          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
+          style: TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: large ? 26 : 18,
+          ),
         ),
         subtitle: Text(token.customerName),
         trailing: trailing,

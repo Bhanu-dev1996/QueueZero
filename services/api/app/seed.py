@@ -2,6 +2,7 @@
 
 import asyncio
 import uuid
+from datetime import time
 
 from sqlalchemy import select
 
@@ -25,6 +26,9 @@ async def seed() -> None:
             category=VenueCategory.clinic,
             average_service_minutes=8,
             is_open=True,
+            timezone="Asia/Kolkata",
+            opens_at=time(9, 0),
+            closes_at=time(18, 0),
         )
         counter = Counter(
             id=uuid.uuid4(),

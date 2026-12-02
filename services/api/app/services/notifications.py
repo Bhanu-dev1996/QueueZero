@@ -4,6 +4,7 @@ from urllib.parse import quote
 
 from app.config import settings
 from app.models import NotificationChannel, Token
+from app.services.sms_msg91 import send_msg91_sms
 from app.services.whatsapp_cloud import send_whatsapp_text
 
 logger = logging.getLogger("queuezero.notifications")
@@ -21,6 +22,14 @@ async def send_confirmation(token: Token, venue_slug: str, venue_name: str) -> b
         f"Track your queue: {link}"
     )
     return await _dispatch(token, "confirmation", body)
+
+
+async def send_recall(token: Token, venue_slug: str, venue_name: str) -> bool:
+    link = _queue_link(venue_slug, str(token.id))
+    body = (
+        f"{venue_name}: {token.display_code} — please proceed to the counter now. {link}"
+    )
+    return await _dispatch(token, "recall", body)
 
 
 async def send_two_spot_alert(token: Token, venue_slug: str, venue_name: str) -> bool:
@@ -68,6 +77,7 @@ async def _send_sms(phone: str, body: str) -> bool:
     if not settings.sms_enabled:
         logger.info("(dev) SMS not configured — WhatsApp fallback skipped")
         return False
-    # TODO: Twilio / MSG91 when SMS_ENABLED and credentials are set.
-    logger.info("(dev) SMS stub to %s", phone)
+    if settings.msg91_auth_key:
+        return await send_msg91_sms(phone, body)
+    logger.info("(dev) SMS enabled but MSG91_AUTH_KEY missing — stub to %s", phone)
     return False

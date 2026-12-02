@@ -19,6 +19,23 @@ async def get_token(token_id: UUID, session: AsyncSession = Depends(get_db)) -> 
     return await queue_service.build_token_public_view(session, token_id)
 
 
+@router.post("/{token_id}/leave", response_model=TokenPublicView)
+async def leave_queue(
+    token_id: UUID,
+    session: AsyncSession = Depends(get_db),
+) -> TokenPublicView:
+    return await queue_service.leave_queue(session, token_id)
+
+
+@router.post("/{token_id}/rejoin", response_model=TokenPublicView, status_code=201)
+async def rejoin_queue(
+    token_id: UUID,
+    session: AsyncSession = Depends(get_db),
+) -> TokenPublicView:
+    token = await queue_service.rejoin_queue(session, token_id)
+    return await queue_service.build_token_public_view(session, token.id)
+
+
 @router.patch("/{token_id}/notification-channel", response_model=TokenPublicView)
 async def patch_notification_channel(
     token_id: UUID,

@@ -1,8 +1,8 @@
 import enum
 import uuid
-from datetime import datetime
+from datetime import datetime, time
 
-from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, Integer, String, Text, Time, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -24,6 +24,7 @@ class TokenStatus(str, enum.Enum):
     held = "held"
     done = "done"
     no_show = "no_show"
+    left = "left"
 
 
 class NotificationChannel(str, enum.Enum):
@@ -41,6 +42,9 @@ class Venue(Base):
     category: Mapped[VenueCategory] = mapped_column(Enum(VenueCategory, name="venue_category"))
     average_service_minutes: Mapped[int] = mapped_column(Integer, default=8)
     is_open: Mapped[bool] = mapped_column(Boolean, default=True)
+    timezone: Mapped[str] = mapped_column(String(64), default="Asia/Kolkata")
+    opens_at: Mapped[time | None] = mapped_column(Time(), nullable=True)
+    closes_at: Mapped[time | None] = mapped_column(Time(), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     counters: Mapped[list["Counter"]] = relationship(back_populates="venue")

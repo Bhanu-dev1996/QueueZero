@@ -31,6 +31,10 @@ class Settings(BaseSettings):
         default="en", validation_alias="WHATSAPP_TEMPLATE_LANGUAGE"
     )
     sms_enabled: bool = Field(default=False, validation_alias="SMS_ENABLED")
+    msg91_auth_key: str = Field(default="", validation_alias="MSG91_AUTH_KEY")
+    msg91_sender_id: str = Field(default="QZERO", validation_alias="MSG91_SENDER_ID")
+    msg91_route: str = Field(default="4", validation_alias="MSG91_ROUTE")
+    owner_api_key: str = Field(default="", validation_alias="OWNER_API_KEY")
     reception_api_key: str = Field(default="", validation_alias="RECEPTION_API_KEY")
     cors_origins: str = Field(
         default="http://localhost:3000",

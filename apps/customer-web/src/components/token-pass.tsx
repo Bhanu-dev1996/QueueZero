@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { tokenStreamUrl, updateNotificationChannel } from "@/lib/api";
+import { leaveQueue, rejoinQueue, storageKey, tokenStreamUrl, updateNotificationChannel } from "@/lib/api";
 import type { NotificationChannel, TokenPublicView, TokenStatus } from "@/lib/types";
 
 function statusMessage(status: TokenStatus): string | null {
@@ -14,6 +14,9 @@ function statusMessage(status: TokenStatus): string | null {
   }
   if (status === "serving") {
     return "You are being served now.";
+  }
+  if (status === "left") {
+    return "You left the queue. You can rejoin to get a new token.";
   }
   return null;
 }
@@ -37,12 +40,15 @@ function alertLabel(view: TokenPublicView): string {
 type Props = {
   initial: TokenPublicView;
   tokenId: string;
+  slug: string;
+  onTokenChange?: (nextId: string, view: TokenPublicView) => void;
 };
 
-export function TokenPass({ initial, tokenId }: Props) {
+export function TokenPass({ initial, tokenId, slug, onTokenChange }: Props) {
   const [view, setView] = useState<TokenPublicView>(initial);
   const [live, setLive] = useState(true);
   const [channelLoading, setChannelLoading] = useState(false);
+  const [actionLoading, setActionLoading] = useState(false);
 
   useEffect(() => {
     const url = tokenStreamUrl(tokenId);
@@ -83,6 +89,29 @@ export function TokenPass({ initial, tokenId }: Props) {
   useEffect(() => {
     maybeBrowserAlert(view);
   }, [view, maybeBrowserAlert]);
+
+  async function onLeave() {
+    if (!confirm("Leave the queue and free your spot?")) return;
+    setActionLoading(true);
+    try {
+      const updated = await leaveQueue(tokenId);
+      setView(updated);
+    } finally {
+      setActionLoading(false);
+    }
+  }
+
+  async function onRejoin() {
+    setActionLoading(true);
+    try {
+      const updated = await rejoinQueue(tokenId);
+      localStorage.setItem(storageKey(slug), updated.id);
+      onTokenChange?.(updated.id, updated);
+      setView(updated);
+    } finally {
+      setActionLoading(false);
+    }
+  }
 
   async function onChannelChange(channel: NotificationChannel) {
     setChannelLoading(true);
@@ -165,6 +194,28 @@ export function TokenPass({ initial, tokenId }: Props) {
         <p className="rounded-lg bg-amber-50 px-3 py-2 text-center text-sm text-amber-900">
           {note}
         </p>
+      ) : null}
+
+      {(view.status === "waiting" || view.status === "alerted") ? (
+        <button
+          type="button"
+          disabled={actionLoading}
+          onClick={onLeave}
+          className="rounded-lg border border-zinc-300 px-4 py-2.5 text-sm font-medium text-zinc-700"
+        >
+          Leave queue
+        </button>
+      ) : null}
+
+      {view.status === "left" ? (
+        <button
+          type="button"
+          disabled={actionLoading}
+          onClick={onRejoin}
+          className="rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-medium text-white"
+        >
+          Rejoin queue
+        </button>
       ) : null}
     </motionlessPass>
   );

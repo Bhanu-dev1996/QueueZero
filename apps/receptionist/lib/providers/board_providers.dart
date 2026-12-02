@@ -95,6 +95,20 @@ class BoardController extends Notifier<AsyncValue<QueueBoardState>> {
     return _act(() => _api.markNoShow(_slug));
   }
 
+  Future<String?> recall() async {
+    final previous = state.value;
+    try {
+      await HapticFeedback.heavyImpact();
+      final result = await _api.recall(_slug);
+      state = AsyncValue.data(result.board);
+      final code = result.board.nowServing?.displayCode;
+      return code != null ? 'Recall sent for $code' : 'Recall sent';
+    } on QueueApiException {
+      if (previous != null) state = AsyncValue.data(previous);
+      rethrow;
+    }
+  }
+
   Future<String?> reinstate(String tokenId) async {
     return _act(() => _api.reinstate(_slug, tokenId));
   }

@@ -4,7 +4,8 @@ export type TokenStatus =
   | "serving"
   | "held"
   | "done"
-  | "no_show";
+  | "no_show"
+  | "left";
 
 export type NotificationChannel = "whatsapp" | "sms" | "browser";
 
@@ -13,6 +14,11 @@ export type VenuePublicInfo = {
   name: string;
   category: string;
   is_open: boolean;
+  accepting_joins: boolean;
+  closed_reason: string | null;
+  opens_at: string | null;
+  closes_at: string | null;
+  timezone: string;
   average_service_minutes: number;
 };
 

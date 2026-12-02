@@ -121,6 +121,16 @@ Try API: http://127.0.0.1:8000/docs — join via `POST /venues/clinic-kukatpally
 
 See **[WHATSAPP.md](./WHATSAPP.md)** for Meta Cloud API tokens, templates, and testing.
 
+### Phase 2 (owner, hours, leave, recall)
+
+- **Owner API:** set `OWNER_API_KEY` in `.env`, then `POST /owner/venues` or use **http://localhost:3000/owner/setup**
+- **Hours:** venues have `opens_at` / `closes_at` (seed demo: 09:00–18:00 Asia/Kolkata); toggle `is_open` via `PATCH /owner/venues/{slug}`
+- **Customer leave/rejoin:** buttons on the live token screen
+- **Desk recall:** **Recall / ring current** when someone is being served
+- **SMS fallback:** `SMS_ENABLED=true` + `MSG91_AUTH_KEY` when WhatsApp fails
+
+Run migration after pull: `npm run db:migrate`
+
 ## What exists today
 
 - FastAPI queue API + SSE streams (Step 1 backend)

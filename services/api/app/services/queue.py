@@ -13,9 +13,13 @@ from app.models import Counter, NotificationChannel, Token, TokenStatus, Venue
 from app.schemas import JoinQueueRequest, QueueBoardState, TokenPublicView, TokenSummary, VenuePublicInfo
 from app.realtime import channel_for_venue, publish
 from app.services.alerts import is_two_spot_eligible, process_two_spot_alerts, send_join_confirmation
+from app.services import notifications
 from app.services.undo import capture_snapshot, restore_snapshot, store_undo
+from app.services.venue_hours import join_availability
 
 _PHONE_RE = re.compile(r"^\+?[0-9]{10,15}$")
+
+_ACTIVE_QUEUE_STATUSES = (TokenStatus.waiting, TokenStatus.alerted, TokenStatus.serving)
 
 
 def display_code(n: int) -> str:
@@ -48,10 +52,26 @@ def primary_counter(venue: Venue) -> Counter:
 
 async def join_queue(session: AsyncSession, slug: str, body: JoinQueueRequest) -> Token:
     venue = await get_venue_by_slug(session, slug)
-    if not venue.is_open:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Venue is closed")
+    ok, reason = join_availability(venue)
+    if not ok:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=reason or "Venue is closed")
     counter = primary_counter(venue)
     phone = normalize_phone(body.phone)
+
+    dup = await session.execute(
+        select(Token.id).where(
+            and_(
+                Token.counter_id == counter.id,
+                Token.phone == phone,
+                Token.status.in_(_ACTIVE_QUEUE_STATUSES),
+            )
+        )
+    )
+    if dup.scalar_one_or_none() is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This phone already has an active token. Open your pass or leave first.",
+        )
 
     counter.last_token_number += 1
     number = counter.last_token_number
@@ -75,7 +95,7 @@ async def join_queue(session: AsyncSession, slug: str, body: JoinQueueRequest) -
 
 
 def people_ahead(token_number: int, current_serving: int, status: TokenStatus) -> int:
-    if status in (TokenStatus.done, TokenStatus.no_show, TokenStatus.held):
+    if status in (TokenStatus.done, TokenStatus.no_show, TokenStatus.held, TokenStatus.left):
         return 0
     if current_serving <= 0:
         return max(0, token_number - 1)
@@ -320,10 +340,109 @@ async def undo_last_action(session: AsyncSession, slug: str) -> QueueBoardState:
 
 async def venue_info(session: AsyncSession, slug: str) -> VenuePublicInfo:
     venue = await get_venue_by_slug(session, slug)
+    accepting, closed_reason = join_availability(venue)
     return VenuePublicInfo(
         slug=venue.slug,
         name=venue.name,
         category=venue.category,
         is_open=venue.is_open,
+        accepting_joins=accepting,
+        closed_reason=closed_reason,
+        opens_at=venue.opens_at.strftime("%H:%M") if venue.opens_at else None,
+        closes_at=venue.closes_at.strftime("%H:%M") if venue.closes_at else None,
+        timezone=venue.timezone,
         average_service_minutes=venue.average_service_minutes,
     )
+
+
+async def leave_queue(session: AsyncSession, token_id: UUID) -> TokenPublicView:
+    result = await session.execute(
+        select(Token, Venue).join(Venue, Token.venue_id == Venue.id).where(Token.id == token_id)
+    )
+    row = result.one_or_none()
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Token not found")
+    token, venue = row
+    if token.status not in (TokenStatus.waiting, TokenStatus.alerted):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="You can only leave while waiting in line",
+        )
+
+    token.status = TokenStatus.left
+    await session.commit()
+    await _after_queue_change(session, venue, venue.slug)
+    return await build_token_public_view(session, token_id)
+
+
+async def rejoin_queue(session: AsyncSession, token_id: UUID) -> Token:
+    result = await session.execute(
+        select(Token, Venue).join(Venue, Token.venue_id == Venue.id).where(Token.id == token_id)
+    )
+    row = result.one_or_none()
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Token not found")
+    old, venue = row
+    if old.status != TokenStatus.left:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Only left tokens can rejoin")
+
+    venue = await get_venue_by_slug(session, venue.slug)
+    ok, reason = join_availability(venue)
+    if not ok:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=reason or "Venue is closed")
+
+    counter = primary_counter(venue)
+    dup = await session.execute(
+        select(Token.id).where(
+            and_(
+                Token.counter_id == counter.id,
+                Token.phone == old.phone,
+                Token.status.in_(_ACTIVE_QUEUE_STATUSES),
+            )
+        )
+    )
+    if dup.scalar_one_or_none() is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Already in queue")
+
+    counter.last_token_number += 1
+    number = counter.last_token_number
+    token = Token(
+        venue_id=venue.id,
+        counter_id=counter.id,
+        token_number=number,
+        display_code=display_code(number),
+        status=TokenStatus.waiting,
+        customer_name=old.customer_name,
+        phone=old.phone,
+        notification_channel=old.notification_channel,
+    )
+    session.add(token)
+    await session.commit()
+    await session.refresh(token)
+    await send_join_confirmation(session, token, venue)
+    await _after_queue_change(session, venue, venue.slug)
+    return token
+
+
+async def recall_current(session: AsyncSession, slug: str) -> tuple[QueueBoardState, str]:
+    venue = await get_venue_by_slug(session, slug)
+    counter = primary_counter(venue)
+    if counter.current_serving_number <= 0:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="No token is being served")
+
+    result = await session.execute(
+        select(Token).where(
+            and_(
+                Token.counter_id == counter.id,
+                Token.token_number == counter.current_serving_number,
+                Token.status == TokenStatus.serving,
+            )
+        )
+    )
+    token = result.scalar_one_or_none()
+    if token is None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="No serving token")
+
+    ok = await notifications.send_recall(token, venue.slug, venue.name)
+    label = f"Recalled {token.display_code}" + ("" if ok else " (delivery may have failed)")
+    return await load_board(session, slug), label

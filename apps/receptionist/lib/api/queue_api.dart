@@ -54,6 +54,14 @@ class QueueApi {
     return _parseAction(res);
   }
 
+  Future<QueueActionResult> recall(String slug) async {
+    final res = await _client.post(
+      _uri('/venues/$slug/actions/recall'),
+      headers: _authHeaders,
+    );
+    return _parseAction(res);
+  }
+
   Future<QueueActionResult> markNoShow(String slug) async {
     final res = await _client.post(
       _uri('/venues/$slug/actions/no-show'),

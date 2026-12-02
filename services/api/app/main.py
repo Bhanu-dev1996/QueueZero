@@ -2,12 +2,12 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
-from app.routers import tokens, venues
+from app.routers import owner, tokens, venues
 
 app = FastAPI(
     title="QueueZero API",
-    version="0.1.0-phase1",
-    description="Phase 1 Step 1: schema, queue endpoints, SSE.",
+    version="0.2.0-phase2",
+    description="Queue API: core loop, alerts, leave/rejoin, hours, owner setup.",
 )
 
 app.add_middleware(
@@ -32,3 +32,4 @@ async def root() -> dict[str, str]:
 
 app.include_router(venues.router)
 app.include_router(tokens.router)
+app.include_router(owner.router)

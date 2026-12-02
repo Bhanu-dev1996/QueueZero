@@ -17,7 +17,8 @@ Digital queue for clinics, labs, and salons — **QR in the browser**, **live to
 | **Receptionist (Flutter)** | Live board, call next / done / no-show, reinstate, undo (5s), SSE |
 | **API** | Postgres queue engine, idempotent 2-spot alerts, optional desk API key |
 | **Owner** | Printable QR standee `/owner/[slug]/qr` |
-| **Notifications** | WhatsApp Cloud API (see WHATSAPP.md); SMS fallback stub |
+| **Notifications** | WhatsApp Cloud API; MSG91 SMS fallback; leave/rejoin; desk recall |
+| **Owner** | `/owner/setup` + `OWNER_API_KEY` API |
 
 ## Quick start
 

@@ -40,6 +40,51 @@ export function storageKey(slug: string): string {
   return `queuezero:token:${slug}`;
 }
 
+export async function leaveQueue(tokenId: string): Promise<TokenPublicView> {
+  const res = await fetch(`${apiBaseUrl()}/tokens/${tokenId}/leave`, { method: "POST" });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(typeof data.detail === "string" ? data.detail : "Could not leave queue");
+  }
+  return data;
+}
+
+export async function rejoinQueue(tokenId: string): Promise<TokenPublicView> {
+  const res = await fetch(`${apiBaseUrl()}/tokens/${tokenId}/rejoin`, { method: "POST" });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(typeof data.detail === "string" ? data.detail : "Could not rejoin");
+  }
+  return data;
+}
+
+export async function createVenue(
+  ownerKey: string,
+  body: {
+    name: string;
+    slug: string;
+    category: string;
+    average_service_minutes: number;
+    timezone?: string;
+    opens_at?: string | null;
+    closes_at?: string | null;
+  }
+) {
+  const res = await fetch(`${apiBaseUrl()}/owner/venues`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Owner-Key": ownerKey,
+    },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(typeof data.detail === "string" ? data.detail : "Create failed");
+  }
+  return data;
+}
+
 export async function updateNotificationChannel(
   tokenId: string,
   notification_channel: NotificationChannel

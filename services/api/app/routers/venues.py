@@ -107,6 +107,16 @@ async def reinstate(
     return _action_response(board, label)
 
 
+@router.post("/{slug}/actions/recall", response_model=QueueActionResponse)
+async def recall_current(
+    slug: str,
+    session: AsyncSession = Depends(get_db),
+    _: None = Depends(require_reception_auth),
+) -> QueueActionResponse:
+    board, label = await queue_service.recall_current(session, slug)
+    return QueueActionResponse(board=board, undo=None)
+
+
 @router.post("/{slug}/actions/undo", response_model=QueueBoardState)
 async def undo_action(
     slug: str,

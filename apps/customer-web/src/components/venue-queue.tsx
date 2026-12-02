@@ -73,16 +73,31 @@ export function VenueQueue({ slug, venue }: Props) {
     return <p className="text-sm text-zinc-500">Loading…</p>;
   }
 
-  if (!venue.is_open) {
+  if (!venue.accepting_joins && !tokenId) {
+    const hours =
+      venue.opens_at && venue.closes_at
+        ? ` (${venue.opens_at}–${venue.closes_at} ${venue.timezone})`
+        : "";
     return (
       <p className="rounded-lg bg-zinc-100 px-4 py-3 text-sm text-zinc-700">
-        {venue.name} is closed right now. Please come back during open hours.
+        {venue.closed_reason ?? `${venue.name} is closed right now.`}
+        {hours}
       </p>
     );
   }
 
   if (tokenId && tokenView) {
-    return <TokenPass initial={tokenView} tokenId={tokenId} />;
+    return (
+      <TokenPass
+        slug={slug}
+        initial={tokenView}
+        tokenId={tokenId}
+        onTokenChange={(nextId, view) => {
+          setTokenId(nextId);
+          setTokenView(view);
+        }}
+      />
+    );
   }
 
   return (
